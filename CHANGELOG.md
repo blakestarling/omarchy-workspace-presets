@@ -2,7 +2,9 @@
 
 All notable changes to Workspace Presets are documented here.
 
-## Unreleased
+## 1.9.2 - 2026-09-10
+
+Hardening for the Omarchy 4.0.3 third-party plugin boundary: the service now locates its own backend from its file URL instead of a manifest field the shell no longer hands over.
 
 Compatibility with the Omarchy 4.0.3 plugin boundary, which no longer hands third-party manifests a `__sourceDir`.
 
