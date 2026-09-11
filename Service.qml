@@ -8,7 +8,17 @@ Item {
   property var shell: null
   property var manifest: null
   readonly property string moduleName: "blakestarling.workspace-presets"
-  readonly property string sourceDir: manifest && manifest.__sourceDir ? String(manifest.__sourceDir) : ""
+  // Since Omarchy 4.0.3 the shell hands third-party plugins a manifest copy
+  // without __sourceDir ("Restrict third-party shell plugin capabilities"),
+  // which left backendPath empty and the service unable to start. Resolve the
+  // checkout root from this file's own URL instead; the manifest value still
+  // wins when the host provides it (older shells, first-party flows).
+  readonly property string sourceDir: {
+    var fromManifest = manifest && manifest.__sourceDir ? String(manifest.__sourceDir) : ""
+    if (fromManifest !== "") return fromManifest
+    return String(Qt.resolvedUrl("Service.qml").toString().replace(/^file:\/\//, ""))
+      .replace(/\/Service\.qml$/, "")
+  }
   readonly property string backendPath: sourceDir === "" ? "" : sourceDir + "/backend/main.py"
 
   // Omarchy watches every file under an installed plugin, so Python bytecode

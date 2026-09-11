@@ -2,6 +2,12 @@
 
 All notable changes to Workspace Presets are documented here.
 
+## Unreleased
+
+Compatibility with the Omarchy 4.0.3 plugin boundary, which no longer hands third-party manifests a `__sourceDir`.
+
+- Resolve the checkout root from the service's own QML URL (`Qt.resolvedUrl`) instead of `manifest.__sourceDir`, which the shell strips from third-party manifests since 4.0.3. With the field gone, `backendPath` resolved to empty, `initialize()` returned before queueing anything, and the service loaded but never started - the bar widget stayed inert and the panel could not reach its backend. The manifest value still wins when the host provides it, so older shells are unchanged. `BarWidget` and `Panel` already resolved their own QML through `Qt.resolvedUrl` and were unaffected.
+
 ## 1.9.1 - 2026-08-27
 
 Hardening for the paths that read files out of user-writable directories, and three restore-behaviour fixes for applications starting cold.
