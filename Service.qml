@@ -8,8 +8,37 @@ Item {
   property var shell: null
   property var manifest: null
   readonly property string moduleName: "blakestarling.workspace-presets"
-  readonly property string sourceDir: manifest && manifest.__sourceDir ? String(manifest.__sourceDir) : ""
+  // Where this plugin is checked out, which is the only way to find the
+  // backend the service runs every command through.
+  //
+  // __sourceDir is the shell's own record of that path, but it reaches only
+  // first-party plugins: publicPluginManifest() deletes it from the manifest
+  // handed to everything else. So it is read when offered and the document's
+  // own URL is used otherwise, which is this directory by definition.
+  readonly property string sourceDir: manifest && manifest.__sourceDir
+    ? String(manifest.__sourceDir)
+    : root.localDirectoryOf(Qt.resolvedUrl("."))
   readonly property string backendPath: sourceDir === "" ? "" : sourceDir + "/backend/main.py"
+
+  // A file: URL carries a percent-encoded path, and Process takes a path, not
+  // a URL. A home directory with a space in it would otherwise resolve to a
+  // backend path that does not exist. Anything that is not a local file -
+  // qrc:, or a URL scheme a future host loads plugins over - has no local
+  // path to give, and returning "" leaves the existing empty-path guards to
+  // report it rather than building a path that cannot be run.
+  function localDirectoryOf(url) {
+    var text = String(url || "")
+    if (text.indexOf("file://") !== 0) return ""
+    text = text.substring(7)
+    try {
+      text = decodeURIComponent(text)
+    } catch (error) {
+      return ""
+    }
+    while (text.length > 1 && text.charAt(text.length - 1) === "/")
+      text = text.substring(0, text.length - 1)
+    return text
+  }
 
   // Omarchy watches every file under an installed plugin, so Python bytecode
   // caches written next to the source would reload this service while its
@@ -35,6 +64,7 @@ Item {
   property var lastResult: null
   property string currentOperation: ""
   property string progressStage: ""
+  property int initializeAttempts: 0
   property string statusMessage: "Starting Workspace Presets…"
   property string errorMessage: ""
   property bool busy: false
@@ -73,11 +103,25 @@ Item {
   // binding evaluation order, sourceDir can become non-empty one tick after
   // manifestChanged. Retry only during startup and stop permanently once the
   // first command has been queued.
+  //
+  // The retry is bounded because initialize() returns without setting
+  // initialized while the backend path is empty, so an unresolvable path used
+  // to leave this timer waking the shell ten times a second for the lifetime
+  // of the session while the panel sat on its startup message. Five seconds is
+  // far longer than the one tick the race needs, and giving up says so.
   Timer {
     interval: 100
     repeat: true
-    running: !root.initialized
-    onTriggered: root.initialize()
+    running: !root.initialized && root.initializeAttempts < 50
+    onTriggered: {
+      root.initializeAttempts += 1
+      root.initialize()
+      if (!root.initialized && root.initializeAttempts >= 50) {
+        root.errorMessage = "Cannot locate the Workspace Presets backend"
+        root.statusMessage = root.errorMessage
+        root.changed()
+      }
+    }
   }
 
   function enqueue(args, operation, refreshAfter) {
