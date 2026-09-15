@@ -93,5 +93,25 @@ class LocalDirectoryOfTests(unittest.TestCase):
         self.assertRegex(self.body, r"while \(.*charAt\(.*\) === \"/\"\)")
 
 
+class StartupRetryTests(unittest.TestCase):
+    """initialize() returns without setting initialized while the backend path
+    is empty, so an unbounded retry timer wakes the shell for the lifetime of
+    the session and the panel never says why."""
+
+    def test_the_startup_retry_is_bounded(self):
+        self.assertRegex(
+            service_source(),
+            r"running: !root\.initialized && root\.initializeAttempts < \d+",
+        )
+
+    def test_giving_up_reports_a_visible_failure(self):
+        source = service_source()
+        match = re.search(
+            r"Timer \{\n\s+interval: 100(.*?)\n  \}", source, re.DOTALL
+        )
+        self.assertIsNotNone(match, "Service.qml must keep the startup retry timer")
+        self.assertIn("errorMessage", match.group(1))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -64,6 +64,7 @@ Item {
   property var lastResult: null
   property string currentOperation: ""
   property string progressStage: ""
+  property int initializeAttempts: 0
   property string statusMessage: "Starting Workspace Presets…"
   property string errorMessage: ""
   property bool busy: false
@@ -102,11 +103,25 @@ Item {
   // binding evaluation order, sourceDir can become non-empty one tick after
   // manifestChanged. Retry only during startup and stop permanently once the
   // first command has been queued.
+  //
+  // The retry is bounded because initialize() returns without setting
+  // initialized while the backend path is empty, so an unresolvable path used
+  // to leave this timer waking the shell ten times a second for the lifetime
+  // of the session while the panel sat on its startup message. Five seconds is
+  // far longer than the one tick the race needs, and giving up says so.
   Timer {
     interval: 100
     repeat: true
-    running: !root.initialized
-    onTriggered: root.initialize()
+    running: !root.initialized && root.initializeAttempts < 50
+    onTriggered: {
+      root.initializeAttempts += 1
+      root.initialize()
+      if (!root.initialized && root.initializeAttempts >= 50) {
+        root.errorMessage = "Cannot locate the Workspace Presets backend"
+        root.statusMessage = root.errorMessage
+        root.changed()
+      }
+    }
   }
 
   function enqueue(args, operation, refreshAfter) {
