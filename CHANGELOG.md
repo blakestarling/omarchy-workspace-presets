@@ -2,6 +2,10 @@
 
 All notable changes to Workspace Presets are documented here.
 
+## Unreleased
+
+- Resolve the plugin directory from the service document's own URL when the manifest arrives without `__sourceDir`. That field is the shell's record of where a plugin is checked out, and since Omarchy's plugin authentication boundary landed it reaches first-party plugins only: `publicPluginManifest()` deletes it from the copy every other plugin receives. The backend path is built from that directory, so on a current Omarchy it was empty, and `startNext()` correctly refused to run an empty interpreter target — leaving Save, Load and every other command to queue and never start, with no error anywhere. A `file:` URL is percent-encoded and `Process` takes a path, so the URL is decoded before it is used; a home directory containing a space would otherwise resolve to a backend that does not exist.
+
 ## 1.9.1 - 2026-08-27
 
 Hardening for the paths that read files out of user-writable directories, and three restore-behaviour fixes for applications starting cold.

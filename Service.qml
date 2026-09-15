@@ -8,8 +8,37 @@ Item {
   property var shell: null
   property var manifest: null
   readonly property string moduleName: "blakestarling.workspace-presets"
-  readonly property string sourceDir: manifest && manifest.__sourceDir ? String(manifest.__sourceDir) : ""
+  // Where this plugin is checked out, which is the only way to find the
+  // backend the service runs every command through.
+  //
+  // __sourceDir is the shell's own record of that path, but it reaches only
+  // first-party plugins: publicPluginManifest() deletes it from the manifest
+  // handed to everything else. So it is read when offered and the document's
+  // own URL is used otherwise, which is this directory by definition.
+  readonly property string sourceDir: manifest && manifest.__sourceDir
+    ? String(manifest.__sourceDir)
+    : root.localDirectoryOf(Qt.resolvedUrl("."))
   readonly property string backendPath: sourceDir === "" ? "" : sourceDir + "/backend/main.py"
+
+  // A file: URL carries a percent-encoded path, and Process takes a path, not
+  // a URL. A home directory with a space in it would otherwise resolve to a
+  // backend path that does not exist. Anything that is not a local file -
+  // qrc:, or a URL scheme a future host loads plugins over - has no local
+  // path to give, and returning "" leaves the existing empty-path guards to
+  // report it rather than building a path that cannot be run.
+  function localDirectoryOf(url) {
+    var text = String(url || "")
+    if (text.indexOf("file://") !== 0) return ""
+    text = text.substring(7)
+    try {
+      text = decodeURIComponent(text)
+    } catch (error) {
+      return ""
+    }
+    while (text.length > 1 && text.charAt(text.length - 1) === "/")
+      text = text.substring(0, text.length - 1)
+    return text
+  }
 
   // Omarchy watches every file under an installed plugin, so Python bytecode
   // caches written next to the source would reload this service while its
